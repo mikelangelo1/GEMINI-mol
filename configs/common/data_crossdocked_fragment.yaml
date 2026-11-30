@@ -1,0 +1,22 @@
+# CrossDocked data pipeline for D3FG-style FRAGMENT diffusion: identical to the hybrid pipeline
+# plus `add_fragment_owner`, which tags each ligand atom with its fragment-instance id (or -1 for
+# linker) so the trainer can noise fragment atoms as rigid bodies. Runs before pyg_converter.
+name: pl
+raw_path: "data/crossdocked_v1.1"
+split_path: "data/crossdocked_v1.1_split.pt"
+transform:
+  - type: pyg_to_dict
+  - type: cap_protein_pocket
+    radius: 10.0
+    max_atoms: 256
+  - type: featurize_ligand_hybrid
+    atom_mode: add_aromatic
+  - type: add_fg_frames
+    use_rotation_vectors: true
+    use_local_positions: true
+  - type: add_fragment_owner
+  - type: featurize_protein_categorical
+    use_residue_level: false
+  - type: pyg_converter
+    include_protein: true
+    include_ligand: true

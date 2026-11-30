@@ -1,0 +1,100 @@
+# Quick training config with CBGBench-style structure
+# Uses !include to reference reusable data configuration
+
+# Model configuration
+model:
+  type: "combined_se3_unified"
+  node_input_size: 30
+  edge_input_size: 9
+  hidden_size: 128
+  scalar_dim: 64
+  vector_size: 32
+  num_layers: 6
+  num_heads: 4
+  dropout: 0.2
+  use_checkpointing: true
+  enable_uncertainty: false
+  enable_consistency_loss: false
+  enable_geometric_features: true
+  enable_attention: true
+
+se3_transformer:
+  num_atom_types: 74
+  num_edge_features: 16
+  num_degrees: 2
+  div: 4
+  n_heads: 4
+
+unified_model:
+  node_input_size: 30
+  edge_input_size: 9
+  hidden_layers: [256, 128]
+  activation: "gelu"
+
+fusion:
+  method: "concat"
+  dropout: 0.2
+
+# Diffusion configuration
+diffusion:
+  num_timesteps: 500
+  beta_start: 0.0001
+  beta_end: 0.02
+  beta_schedule: "linear"
+  loss_type: "mse"
+  predict_epsilon: true
+
+# Dataset configuration (CBGBench style with !include)
+dataset: !include common/data_small_quick.yaml
+
+# Training configuration
+training:
+  seed: 42
+  ema_decay: 0.999
+  batch_size: 16
+  num_workers: 0
+  pin_memory: true
+  epochs: 20
+  val_freq: 1
+  pos_noise_std: 0.1
+  max_grad_norm: 10.0
+  learning_rate: 1.e-5
+  weight_decay: 0.01
+  min_lr: 1.e-6
+  save_interval: 5
+  save_best: true
+  enable_visualization: true
+  visualization_freq: 2
+  warmup_epochs: 3
+  cosine_restarts: false
+  mixed_precision: false
+  use_wandb: true
+  experiment_name: "gemini-mol-training"
+  wandb_project: "gemini-mol"
+  early_stopping:
+    patience: 5
+    min_delta: 0.01
+    monitor: "val_loss"
+    mode: "min"
+
+# Optimizer configuration
+optimizer:
+  type: "adamw"
+  lr: 1.e-5
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+  eps: 1.e-8
+
+# Scheduler configuration
+scheduler:
+  type: "cosine_annealing"
+  T_max: 20
+  eta_min: 1.e-6
+
+# Hardware configuration
+hardware:
+  device: "cuda"
+  mixed_precision: false
+  compile_model: false
+  dataloader_pin_memory: true
+  persistent_workers: false

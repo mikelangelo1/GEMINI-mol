@@ -1,0 +1,121 @@
+# COORD-OBJECTIVE RETRAIN (geometry-focused) — remote A40.
+# Same EGNN backbone + size fix as train-egnn, but re-targets the objective at the diagnosed
+# root cause of loose geometry: the joint coord+type+bond loss is high-t/coarse-structure
+# dominated in the gradient, so the model under-trains its LOW-t coordinate precision and the
+# reverse process drifts (mid-t coordMSE 0.3-0.9A -> bond-std ~0.20 vs GT 0.096A). Two coupled
+# levers below (coord_loss_weight + coord_min_snr_gamma). Aleatoric head OFF so the objective
+# is purely coord+type+bond (re-enable later for the UQ/rejection-sampling story).
+
+model:
+  type: "combined_se3_unified"
+
+  # Hybrid encoding: Two parallel streams
+  num_fg_types: 26          # Functional group stream
+  num_atom_types: 13        # Atom-level stream (element + aromaticity)
+  num_aa_types: 21          # Protein amino acid types
+  use_dual_embeddings: true # Separate embeddings for FG and atom streams
+  fg_embedding_dim: 128     # FG embedding dimension
+  atom_embedding_dim: 64    # Atom embedding dimension
+  fusion_method: "concat"   # How to combine FG + atom features
+
+  hidden_size: 256
+  scalar_dim: 128
+  vector_size: 64
+  num_layers: 6             # EGNN message-passing depth (per-layer coordinate refinement)
+  num_heads: 8
+  dropout: 0.1
+  use_checkpointing: false
+  enable_uncertainty: false       # OFF: pure coord+type+bond objective (no aleatoric σ head)
+  enable_consistency_loss: false
+  enable_geometric_features: true
+  enable_attention: true
+  use_protein_sidechain: false
+  use_protein_torsion: false
+  use_ligand_embeddings: true
+  use_ligand_fg: true
+  use_ligand_fg_frames: false
+  use_ligand_scaffolds: false
+
+  max_heavy_atoms: 15
+  num_chi_angles: 4
+  num_r_gaussian: 20
+  edge_cutoff: 10.0
+  # === OUR EGNN BACKBONE ===
+  backbone_type: "egnn"
+  egnn_cutoff: 3.7          # LOCAL graph cutoff (normalised frame ~10A/2.7 world)
+  num_knn: 32              # kNN graph size
+
+fusion:
+  method: "adaptive"
+  dropout: 0.1
+
+diffusion:
+  num_timesteps: 1000
+  beta_start: 1.0e-7
+  beta_end: 1.0e-2
+  noise_schedule: "sigmoid"
+  loss_type: "mse"
+  predict_epsilon: true
+  num_noise_layers: 3
+  objective_embedding_dim: 256
+  # === GEOMETRY LEVERS ===
+  # (1) Make coords the DOMINANT objective. With weight 1.0 coords were ~60% of the gradient;
+  #     type+bond diluted the geometry signal -> reverse-process drift. 3.0 -> coords ~85%.
+  coord_loss_weight: 3.0
+  # (2) min-SNR-gamma on the per-atom coord MSE: caps high-SNR weight at gamma and downweights
+  #     high-t, emphasising the low-t/high-SNR steps where fine bond geometry is set. Paired
+  #     with the weight above so the min-SNR magnitude-shrink does NOT de-prioritise coords
+  #     (min-SNR alone was inconclusive for exactly that reason).
+  coord_min_snr_gamma: 5.0
+
+# Use hybrid feature data config
+dataset: !include common/data_crossdocked_fg_hybrid.yaml
+
+training:
+  seed: 42
+  ema_decay: 0.9999
+  batch_size: 6
+  gradient_accumulation_steps: 8   # effective batch 48 (6 x 8)
+  num_workers: 4  # multiple workers: overlap LMDB loading with GPU compute; larger fair CPU share
+  pin_memory: true
+  epochs: 60
+  val_freq: 1
+  pos_noise_std: 0.1
+  max_grad_norm: 1.0
+  learning_rate: 2.e-4
+  weight_decay: 0.01
+  min_lr: 1.e-6
+  save_interval: 10
+  save_best: true
+  enable_visualization: true
+  visualization_freq: 10
+  warmup_epochs: 1
+  cosine_restarts: false
+  mixed_precision: true
+  use_wandb: false
+  experiment_name: "gemini-mol-coord"
+  wandb_project: "gemini-mol"
+  early_stopping:
+    patience: 15
+    min_delta: 0.001
+    monitor: "val_loss"
+    mode: "min"
+
+optimizer:
+  type: "adamw"
+  lr: 2.e-4
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+  eps: 1.e-8
+
+scheduler:
+  type: "cosine_annealing"
+  T_max: 60
+  eta_min: 1.e-6
+
+hardware:
+  device: "cuda"
+  mixed_precision: true
+  compile_model: false
+  dataloader_pin_memory: true
+  persistent_workers: true

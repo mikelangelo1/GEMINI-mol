@@ -1,0 +1,19 @@
+# Diverse sampling for exploration
+
+sampling:
+  seed: 42
+  num_samples: 500            # Many samples for diversity
+  num_inference_steps: 200    # More steps for quality
+  temperature: 1.2            # Higher temp = more diverse
+  guidance_scale: 0.8         # Lower guidance = more exploration
+  translate: true
+  sample_positions: true
+  position_noise_scale: 0.15  # More position variation
+  sample_atom_types: true
+  atom_type_distribution: "uniform"
+  sample_mol_size: true
+  mol_size_distribution: "prior_distcond"
+  min_atoms: 5
+  max_atoms: 70               # Allow larger molecules
+  batch_size: 20
+  use_ema_model: true

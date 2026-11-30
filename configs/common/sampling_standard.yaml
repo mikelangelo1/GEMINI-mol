@@ -1,0 +1,32 @@
+# Standard sampling configuration for molecule generation
+
+sampling:
+  # Random seed for reproducibility
+  seed: 42
+
+  # Number of molecules to generate per protein pocket
+  num_samples: 100
+
+  # Diffusion sampling parameters
+  num_inference_steps: 100    # Number of denoising steps
+  temperature: 0.8            # Sampling temperature (higher = more diverse)
+  guidance_scale: 1.0         # Classifier-free guidance scale
+
+  # Position sampling
+  translate: true             # Allow translation of generated molecules
+  sample_positions: true      # Sample positions or use prior
+  position_noise_scale: 0.1   # Initial position noise scale
+
+  # Atom type sampling
+  sample_atom_types: true     # Sample atom types or use prior
+  atom_type_distribution: "uniform"  # 'uniform', 'prior', 'conditional'
+
+  # Molecular properties
+  sample_mol_size: true       # Sample molecule size
+  mol_size_distribution: "prior_distcond"  # 'prior', 'prior_distcond', 'uniform'
+  min_atoms: 10               # Minimum number of atoms
+  max_atoms: 50               # Maximum number of atoms
+
+  # Batch generation
+  batch_size: 10              # Batch size for generation
+  use_ema_model: true         # Use EMA weights if available

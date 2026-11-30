@@ -1,0 +1,67 @@
+# Generation config for GEMINI-Mol (Hybrid Features)
+# Based on train-fg-hybrid.yaml but optimized for inference
+
+model:
+  type: "combined_se3_unified"
+
+  # Hybrid encoding: Two parallel streams (MUST MATCH TRAINING CONFIG)
+  num_fg_types: 26          
+  num_atom_types: 13        
+  num_aa_types: 21          
+  use_dual_embeddings: true 
+  fg_embedding_dim: 128     
+  atom_embedding_dim: 64    
+  fusion_method: "concat"   
+
+  # Architecture (MUST MATCH TRAINING CONFIG)
+  hidden_size: 256
+  scalar_dim: 128
+  vector_size: 64
+  num_layers: 6              # MUST match training config (was 12 - 6 extra random layers!)
+  num_heads: 8
+  dropout: 0.1              # Keep training value for consistent batch norm/dropout stats
+  use_checkpointing: false
+  enable_uncertainty: false        # MUST match training (was true - random uncertainty heads)
+  enable_consistency_loss: false   # MUST match training (was true - random consistency components)
+  enable_geometric_features: true
+  enable_attention: true
+
+  use_protein_sidechain: false
+  use_protein_torsion: false
+  use_ligand_embeddings: true
+  use_ligand_fg: true
+  use_ligand_fg_frames: false      # MUST match training (was true - expects untrained frame features)
+  use_ligand_scaffolds: false
+
+fusion:
+  method: "adaptive"
+  dropout: 0.0              # Disable dropout for inference
+
+diffusion:
+  num_timesteps: 1000
+  beta_start: 0.0001
+  beta_end: 0.02
+  noise_schedule: "linear"
+  loss_type: "mse"
+  predict_epsilon: true
+  
+  # Sampling specific parameters
+  sampling_type: "ddpm"     # or "ddim"
+  guidance_scale: 1.0       # >1.0 for classifier-free guidance if trained
+  noise_level: 1.0          # Initial noise level
+
+# Use same data config but override for inference
+dataset: !include common/data_crossdocked_fg_hybrid.yaml
+
+training:
+  # Random seed for reproducibility
+  seed: 42
+  batch_size: 1             # Batch size 1 for detailed analysis
+  num_workers: 4
+  
+  # Paths
+  experiment_name: "gemini-mol-fg-hybrid-gen"
+  
+hardware:
+  device: "cuda"
+  mixed_precision: true     # Use AMP for faster inference

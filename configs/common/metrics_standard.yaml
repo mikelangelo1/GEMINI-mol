@@ -1,0 +1,83 @@
+# Standard evaluation metrics configuration
+
+metrics:
+  # Molecular validity
+  - name: validity
+    description: "Fraction of valid molecules (RDKit parseable)"
+    compute_always: true
+
+  # Uniqueness
+  - name: uniqueness
+    description: "Fraction of unique molecules"
+    compute_always: true
+
+  # Novelty
+  - name: novelty
+    description: "Fraction of novel molecules (not in training set)"
+    compute_always: true
+    requires_reference: true
+
+  # Drug-likeness
+  - name: qed
+    description: "Quantitative Estimate of Drug-likeness"
+    compute_always: true
+
+  - name: sa_score
+    description: "Synthetic Accessibility Score"
+    compute_always: true
+
+  - name: lipinski
+    description: "Lipinski's Rule of Five compliance"
+    compute_always: true
+
+  # Binding affinity prediction
+  - name: vina_score
+    description: "AutoDock Vina binding affinity"
+    requires_protein: true
+    requires_docking: true
+    compute_if_available: true
+
+  # Molecular properties
+  - name: molecular_weight
+    description: "Molecular weight (Da)"
+    compute_always: true
+
+  - name: logp
+    description: "Partition coefficient (logP)"
+    compute_always: true
+
+  - name: num_hbd
+    description: "Number of hydrogen bond donors"
+    compute_always: true
+
+  - name: num_hba
+    description: "Number of hydrogen bond acceptors"
+    compute_always: true
+
+  - name: tpsa
+    description: "Topological Polar Surface Area"
+    compute_always: true
+
+  # Diversity
+  - name: diversity
+    description: "Internal diversity (Tanimoto distance)"
+    compute_always: true
+
+  # Geometry validation
+  - name: clash_ratio
+    description: "Ratio of molecules with atomic clashes"
+    requires_protein: true
+    compute_if_available: true
+
+  - name: strain_energy
+    description: "Molecular strain energy"
+    compute_if_available: true
+
+# Output settings
+output:
+  save_molecules: true
+  output_formats: ["sdf", "smi", "pdb"]
+  save_metrics_csv: true
+  save_metrics_json: true
+  create_visualizations: true
+  visualization_top_k: 20     # Visualize top K molecules

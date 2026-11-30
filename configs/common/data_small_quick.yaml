@@ -1,0 +1,13 @@
+# Small dataset for quick testing and development
+# 1000 samples max, minimal transforms
+
+name: pl
+raw_path: ./data/crossdocked_pocket10
+split_path: ./data/split_by_name.pt
+info: ./data/ligand_size_distribution.pkl
+max_samples: 1000
+
+transform:
+  - type: pyg_converter
+    node_input_size: 30
+    edge_input_size: 10

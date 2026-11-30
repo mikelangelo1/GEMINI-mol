@@ -1,0 +1,94 @@
+# Case study configuration for custom protein targets
+# For generating molecules against specific protein pockets
+
+# Model configuration
+model:
+  type: "combined_se3_unified"
+  checkpoint: "./outputs/best_model.pth"
+
+# Case study data (your custom protein)
+data:
+  casestudy:
+    name: pl
+    raw_path: ./data/case_study         # Your custom data directory
+    split_path: ./data/case_study/split_by_name.pt
+    processed_dir: ./data/case_study/processed/
+
+    # Transforms for custom proteins
+    transform:
+      # 1. Featurize protein
+      - type: pyg_converter
+        node_input_size: 30
+        edge_input_size: 10
+        include_protein: true
+        include_ligand: false
+
+      # 2. Center protein
+      - type: normalize_positions
+        center: true
+        scale: false
+
+# Sampling - generate many diverse molecules
+sampling:
+  seed: 42
+  num_samples: 2000           # Large number for case study
+  num_inference_steps: 200    # High quality
+  temperature: 1.0
+  guidance_scale: 1.0
+  translate: true
+  sample_positions: true
+  position_noise_scale: 0.1
+  sample_atom_types: true
+  atom_type_distribution: "uniform"
+  sample_mol_size: true
+  mol_size_distribution: "prior_distcond"
+  min_atoms: 10
+  max_atoms: 60
+  batch_size: 20
+  use_ema_model: true
+
+# Comprehensive metrics for case study
+metrics: !include ../common/metrics_standard.yaml
+
+# Reconstruction
+reconstruct:
+  enabled: true
+  basic_mode: false
+  sanitize: true
+  add_hydrogens: true
+  optimize_geometry: true     # Optimize for case study
+
+# Multi-objective optimization (optional)
+multi_objective:
+  enabled: true
+  objectives:
+    binding_affinity:
+      weight: 0.4
+      method: "tankbind"          # or "vina" if available
+    qed:
+      weight: 0.3
+      target: "maximize"
+    sa_score:
+      weight: 0.2
+      target: "maximize"
+    lipinski:
+      weight: 0.1
+      target: "pass"
+
+  # Pareto optimization
+  use_pareto: true
+  pareto_top_k: 100
+
+# Output configuration
+output:
+  save_dir: "./outputs/case_study"
+  save_molecules: true
+  save_protein_ligand_complexes: true
+  create_visualizations: true
+  create_pareto_plot: true
+  log_level: "INFO"
+
+  # Analysis
+  rank_by_objectives: true
+  export_top_k: 50            # Export top 50 molecules
+  create_report: true         # Generate HTML report

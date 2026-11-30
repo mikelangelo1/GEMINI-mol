@@ -1,0 +1,30 @@
+# Protein-Ligand with Torsion Angles
+# - Complete ligand features (Levels 1-4)
+# - Protein with backbone-only + torsion angle features
+# - Lighter than full sidechain but still geometric
+#
+# Use case: When sidechain atoms not needed but geometric features desired
+
+name: pl
+raw_path: ./data/crossdocked_pocket10
+split_path: ./data/split_by_name.pt
+
+transform:
+  # Complete ligand features
+  - type: add_complete_structure_features
+    use_fg_frames: true
+    use_scaffolds: true
+
+  # Protein with torsion angles (no sidechain atoms)
+  - type: featurize_protein_categorical
+    use_residue_level: true          # Residue-level encoding
+    use_sidechain: false             # Don't need heavy atoms
+
+  - type: featurize_protein_torsion
+    use_chi_alt: false
+    use_sin_cos: true                # Encode as sin/cos for periodicity
+
+  # Convert to PyG
+  - type: pyg_converter
+    include_protein: true
+    include_ligand: true

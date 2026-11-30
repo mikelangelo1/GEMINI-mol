@@ -1,0 +1,51 @@
+# Standard generation/test configuration
+# For generating molecules on test set
+
+# Model configuration
+model:
+  type: "combined_se3_unified"
+  checkpoint: "./outputs/best_model.pth"  # Path to trained model
+
+# Test data configuration (protein-only, ligand removed)
+data:
+  test:
+    name: pl
+    raw_path: ./data/crossdocked_pocket10
+    split_path: ./data/split_by_name.pt
+
+    # Test-specific transforms (remove ligand, prepare for generation)
+    transform:
+      # 1. Featurize protein only
+      - type: pyg_converter
+        node_input_size: 30
+        edge_input_size: 10
+        include_protein: true
+        include_ligand: false
+
+      # 2. Center protein (optional)
+      - type: normalize_positions
+        center: true
+        scale: false
+
+# Sampling configuration
+sampling: !include ../common/sampling_standard.yaml
+
+# Metrics for evaluation
+metrics: !include ../common/metrics_standard.yaml
+
+# Reconstruction settings
+reconstruct:
+  # Reconstruct full molecules from fragments/graphs
+  enabled: true
+  basic_mode: false           # Use advanced reconstruction
+  sanitize: true              # Sanitize molecules with RDKit
+  add_hydrogens: true         # Add explicit hydrogens
+  optimize_geometry: false    # Skip geometry optimization (slow)
+
+# Output configuration
+output:
+  save_dir: "./outputs/generated"
+  save_molecules: true
+  save_protein_ligand_complexes: true
+  create_visualizations: true
+  log_level: "INFO"

@@ -1,0 +1,84 @@
+# Fast generation config for testing
+generation:
+  model_path: outputs/train-fg-hybrid/best_model.pth
+  num_molecules: 2
+  output_dir: results/current_debug
+  
+  # Diffusion parameters
+  diff_steps: 50  # Fast generation
+  guidance_scale: 3.0
+  
+  # Structural
+  max_heavy_atoms: 50
+  
+  # Multi-objective
+  use_multi_objective: True
+  objective_weights:
+    binding: 0.4
+    qed: 0.3
+    sa: 0.2
+    admet: 0.1
+    
+learning:
+  batch_size: 1
+
+training: # Dummy section to pass validation
+  batch_size: 1
+  num_workers: 0
+  max_epochs: 1
+  seed: 42
+  
+dataset:
+  name: pl
+  path: data/crossdocked_pocket10
+  info: data/crossdocked_pocket10_info.pkl
+  
+diffusion:
+  num_timesteps: 50
+  timesteps: 50
+  beta_start: 0.0001
+  beta_end: 0.02
+  noise_schedule: "linear"
+  schedule: "linear"
+  loss_type: "mse"
+  predict_epsilon: true
+  num_noise_layers: 3
+  objective_embedding_dim: 256
+
+model:
+  type: "combined_se3_unified"
+  # Hybrid encoding
+  num_fg_types: 26          
+  num_atom_types: 13        
+  num_aa_types: 21          
+  use_dual_embeddings: true 
+  fg_embedding_dim: 128     
+  atom_embedding_dim: 64    
+  fusion_method: "concat"   
+  # Architecture
+  hidden_size: 256
+  scalar_dim: 128
+  vector_size: 64
+  num_layers: 12
+  num_heads: 8
+  dropout: 0.0
+  use_checkpointing: false
+  enable_uncertainty: true
+  enable_consistency_loss: true
+  enable_geometric_features: true
+  enable_attention: true
+  # Toggles
+  use_protein_sidechain: false
+  use_protein_torsion: false
+  use_ligand_embeddings: true
+  use_ligand_fg: true
+  use_ligand_fg_frames: true
+  use_ligand_scaffolds: false # CRITICAL: This was False in checkpoint
+  
+fusion:
+  method: "adaptive"
+  dropout: 0.0
+
+hardware:
+  device: "cuda"
+  mixed_precision: true

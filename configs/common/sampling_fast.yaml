@@ -1,0 +1,19 @@
+# Fast sampling for quick testing
+
+sampling:
+  seed: 42
+  num_samples: 10             # Few samples for speed
+  num_inference_steps: 20     # Fewer steps = faster
+  temperature: 0.8
+  guidance_scale: 1.0
+  translate: true
+  sample_positions: true
+  position_noise_scale: 0.1
+  sample_atom_types: true
+  atom_type_distribution: "uniform"
+  sample_mol_size: true
+  mol_size_distribution: "uniform"  # Faster than prior
+  min_atoms: 10
+  max_atoms: 30               # Smaller molecules = faster
+  batch_size: 10
+  use_ema_model: true

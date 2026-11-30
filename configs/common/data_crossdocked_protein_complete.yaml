@@ -1,0 +1,46 @@
+# Full protein-ligand feature set
+# - Complete ligand features (Levels 1-4)
+# - Complete protein features: sidechains + torsion angles
+# - Expected performance: ABSOLUTE BEST
+#
+# Requirements:
+# - BioPython for torsion angle computation
+# - protein_constants module
+# - torsion_angles module
+#
+# Use case: Maximum accuracy for binding prediction, docking, design
+
+name: pl
+raw_path: ./data/crossdocked_pocket10
+split_path: ./data/split_by_name.pt
+
+transform:
+  # Complete ligand features (all levels 1-4)
+  - type: add_complete_structure_features
+    use_fg_frames: true
+    use_scaffolds: true
+    use_scaffold_fingerprint: false
+
+  # Full protein feature set
+  - type: featurize_protein_complete
+    center_protein: true            # Center at origin
+    normalize_positions: false      # Keep angstrom units
+    use_sin_cos_angles: true        # Encode angles as sin/cos
+    use_chi_alt: false              # Include alternate chi angles
+
+  # Convert to PyG format
+  - type: pyg_converter
+    include_protein: true
+    include_ligand: true
+
+# Expected features in final data:
+# Protein:
+#   - pos_heavyatom: (num_res, 15, 3)
+#   - mask_heavyatom: (num_res, 15)
+#   - element_heavyatom: (num_res, 15)
+#   - chi_sin, chi_cos: (num_res, 4) each
+#   - phi_sin, phi_cos: (num_res,) each
+#   - psi_sin, psi_cos: (num_res,) each
+#   - aa_type: (num_res,)
+# Ligand:
+#   - All Level 1-4 features (atoms, FGs, frames, scaffolds)

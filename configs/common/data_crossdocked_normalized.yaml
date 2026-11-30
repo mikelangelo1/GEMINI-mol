@@ -1,0 +1,21 @@
+# CrossDocked with position normalization
+# Improves training stability for SE3-equivariant models
+
+name: pl
+raw_path: ./data/crossdocked_pocket10
+split_path: ./data/split_by_name.pt
+info: ./data/ligand_size_distribution.pkl
+
+transform:
+  # Normalize positions first
+  - type: normalize_positions
+    center: true
+    scale: true
+    per_structure: true
+
+  # Then convert to PyG format
+  - type: pyg_converter
+    node_input_size: 30
+    edge_input_size: 10
+    include_protein: true
+    include_ligand: true

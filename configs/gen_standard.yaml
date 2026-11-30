@@ -1,0 +1,78 @@
+# Generation configuration matching train-standard.yaml
+model:
+  hidden_size: 128
+  scalar_dim: 64
+  vector_size: 32
+  num_layers: 12
+  num_heads: 8
+  dropout: 0.1
+  use_checkpointing: false
+  enable_uncertainty: true
+  enable_consistency_loss: true
+  enable_geometric_features: true
+  enable_attention: true
+  embedding_dim: 128
+  num_fg_types: 26
+  use_protein_sidechain: false
+  use_protein_torsion: false
+  use_ligand_embeddings: true
+  use_ligand_fg: false
+  use_ligand_fg_frames: false
+  use_ligand_scaffolds: false
+  # Additional required parameters
+  max_heavy_atoms: 15
+  num_chi_angles: 4
+  num_r_gaussian: 20
+  edge_cutoff: 10.0
+
+se3_transformer:
+  num_atom_types: 8
+  num_edge_features: 16
+  num_degrees: 3
+  div: 4
+  n_heads: 8
+
+unified_model:
+  node_input_size: 256
+  edge_input_size: 9
+  hidden_layers: [512, 256, 128]
+  activation: "gelu"
+
+fusion:
+  method: "adaptive"
+  dropout: 0.1
+
+diffusion:
+  num_timesteps: 1000
+  beta_start: 0.0001
+  beta_end: 0.02
+  noise_schedule: "linear"
+  loss_type: "mse"
+  predict_epsilon: true
+  num_noise_layers: 3
+
+training:
+  batch_size: 1
+  epochs: 1
+  learning_rate: 1.e-4
+  weight_decay: 0.01
+
+optimizer:
+  type: "adamw"
+  lr: 1.e-4
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+  eps: 1.e-8
+
+# Generation specific settings
+generation:
+  num_molecules: 10
+  num_atoms: 20  # For unconditional/fixed generation
+  guidance_scale: 1.0
+  num_mc_samples: 10
+  max_rejection_attempts: 10
+  target_selectivity_ratio: 1.0
+  use_multi_target: false
+  use_multi_objective: false
+
+device: "cuda"

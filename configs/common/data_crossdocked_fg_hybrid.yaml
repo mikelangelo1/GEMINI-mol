@@ -1,0 +1,43 @@
+# Hybrid Encoding: Functional Groups + Atom-Level Features
+# Dual feature streams for maximum chemical information
+# FG stream: 26 types, Atom stream: 13 types (element + aromaticity)
+#
+# NOTE: Protein sidechain/torsion features require re-processing the LMDB with:
+#   protein_parser.to_dict_residue(include_sidechain=True, include_torsion=True)
+# Current LMDB uses to_dict_atom() which only has element, pos, atom_to_aa_type.
+
+name: pl
+# CrossDocked v1.1 dataset (pre-processed, verified: 71% C, 16% N, 9% O)
+raw_path: "data/crossdocked_v1.1"
+split_path: "data/crossdocked_v1.1_split.pt"
+
+transform:
+  # Convert legacy ProteinLigandData objects to nested dict format
+  # (required when LMDB stores PyG objects instead of plain dicts)
+  - type: pyg_to_dict
+
+  # Restrict protein to the binding pocket around the ligand. CrossDocked pockets
+  # reach ~1000 atoms; the dense SE(3) attention pads to the batch max, so an
+  # uncapped pocket OOMs. Keep all atoms within 10 A of any ligand atom (full
+  # binding site retained), hard-capped at 256 nearest as a memory safeguard.
+  - type: cap_protein_pocket
+    radius: 10.0
+    max_atoms: 256
+
+  # Hybrid encoding: FG types + atom-level features
+  - type: featurize_ligand_hybrid
+    atom_mode: add_aromatic  # Atom stream uses 13 types
+
+  # Add FG geometric features (frames, rotation vectors, local pos)
+  - type: add_fg_frames
+    use_rotation_vectors: true
+    use_local_positions: true
+
+  # Encode protein atoms by amino acid type
+  - type: featurize_protein_categorical
+    use_residue_level: false  # 21 AA types
+
+  # Convert to PyTorch Geometric format
+  - type: pyg_converter
+    include_protein: true
+    include_ligand: true

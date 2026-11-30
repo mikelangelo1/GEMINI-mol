@@ -1,0 +1,144 @@
+# Training config with HYBRID FEATURES (FG + Atom-level)
+# Dual feature streams: FG types (26) + Atom types (13)
+# Maximum chemical information for best performance
+
+model:
+  type: "combined_se3_unified"
+
+  # Hybrid encoding: Two parallel streams
+  num_fg_types: 26          # Functional group stream
+  num_atom_types: 13        # Atom-level stream (element + aromaticity)
+  num_aa_types: 21          # Protein amino acid types
+  use_dual_embeddings: true # Separate embeddings for FG and atom streams
+  fg_embedding_dim: 128     # FG embedding dimension
+  atom_embedding_dim: 64    # Atom embedding dimension
+  fusion_method: "concat"   # How to combine FG + atom features
+
+  # Architecture (combined embeddings project to hidden_size)
+  # SCALED RUN: the model was a weak conditional COORDINATE DENOISER on FULL data (133k) —
+  # teacher-forced coordCOS ~0.7, high-t coordMSE 0.26-0.75 — a capacity/recipe ceiling, NOT a
+  # bug. Direct probes ruled out reconstruction, the FG-feature leak, the edge_cutoff/receptive
+  # field, and broken pocket conditioning. So scale capacity + effective batch.
+  hidden_size: 256          # EGNN is parameter-efficient; moderate size = clean ARCHITECTURE test
+                            # (beating the dense 384/8 at lower capacity would be decisive)
+  scalar_dim: 128
+  vector_size: 64
+  num_layers: 6             # EGNN message-passing depth (per-layer coordinate refinement)
+  num_heads: 8
+  dropout: 0.1
+  use_checkpointing: false
+  enable_uncertainty: true        # σ head trained via heteroscedastic NLL (aleatoric)
+  enable_consistency_loss: false   # Disabled: simplify gradient flow
+  enable_geometric_features: true
+  enable_attention: true
+  # Disabled: LMDB was processed with to_dict_atom() which lacks sidechain/torsion data.
+  # To enable, re-process LMDB with to_dict_residue(include_sidechain=True, include_torsion=True)
+  use_protein_sidechain: false 
+  use_protein_torsion: false
+  use_ligand_embeddings: true
+  use_ligand_fg: true
+  use_ligand_fg_frames: false     # Disabled: zeros during generation, adds complexity
+  use_ligand_scaffolds: false
+  
+  # Additional model parameters (prevents fallback warnings)
+  max_heavy_atoms: 15       # Max heavy atoms per residue
+  num_chi_angles: 4         # Number of chi torsion angles
+  num_r_gaussian: 20        # Number of radial basis functions
+  edge_cutoff: 10.0         # (dense backbone only; EGNN uses egnn_cutoff)
+  # === OUR EGNN BACKBONE (the architecture experiment) ===
+  # Message-passing E(n)-equivariant backbone replacing dense attention. Scalars propagate
+  # LOCALLY so the coordinate force is aimed by sharp local features (dense attention smeared
+  # them -> bond-std stuck ~0.19, coordCOS ~0.70 regardless of capacity). Novel vs vanilla
+  # Satorras: built-in short-range repulsion makes collapse impossible by construction.
+  backbone_type: "egnn"
+  egnn_cutoff: 3.7          # LOCAL graph cutoff (normalised frame ~10A/2.7 world)
+  num_knn: 32              # kNN graph size
+
+# NOTE: se3_transformer and unified_model sections are auto-computed by ModelConfig
+# from the model settings above. Manual values here are ignored.
+# With use_protein_sidechain=false and use_protein_torsion=false:
+#   node_input_size = 384 (128 embed + 256 ligand structural)
+#   enriched_size = 512 (384 + 128 timestep)
+
+fusion:
+  method: "adaptive"
+  dropout: 0.1
+
+diffusion:
+  num_timesteps: 1000
+  # SIGMOID-SCHEDULE ABLATION. The balanced linear run plateaued at bond-std ~0.25-0.27
+  # (loss kept falling but geometry stopped sharpening) -> the linear schedule's low-t SNR
+  # is the geometry ceiling. Sigmoid gives ~4x the low-t SNR (more signal where fine bond
+  # geometry is set) with a clean near-zero terminal alpha_bar (~0.007 at beta_end 1e-2),
+  # so generation still starts from N(0,I). This run changes ONLY the schedule vs the linear
+  # run (same balanced type weight, categorical types, aromaticity data fix, enhanced
+  # reconstruction) -> a clean one-variable ablation. TargetDiff's literal 1e-7..2e-3 betas
+  # give alpha_bar_T=0.37 (would break the N(0,I) start) so beta_end is tuned to 1e-2.
+  beta_start: 1.0e-7
+  beta_end: 1.0e-2
+  noise_schedule: "sigmoid"
+  loss_type: "mse"
+  predict_epsilon: true
+  num_noise_layers: 3           # Number of noise prediction layers
+  objective_embedding_dim: 256  # Objective embedding dimension
+
+# Use hybrid feature data config
+dataset: !include common/data_crossdocked_fg_hybrid.yaml
+
+training:
+  seed: 42
+  ema_decay: 0.9999
+  batch_size: 3              # EGNN's dense [B,S,S,H] messages are memory-heavy for the ~270-node
+                             # pocket graph (OOM'd at 16 = ~43GB). 6 -> ~16GB, safe margin for
+                             # large-molecule batches. (Sparse kNN message passing later removes
+                             # this limit.)
+  gradient_accumulation_steps: 16   # effective batch 48 (6 x 8) — keeps the stable-gradient benefit
+  num_workers: 0  # LOCAL: 0 to avoid the LMDB multiprocessing-pickle MemoryError (local RAM is
+                  # tighter than the A40 box; workers pickle large LMDB objects -> MemoryError).
+  pin_memory: true
+  epochs: 60
+  val_freq: 1
+  pos_noise_std: 0.1
+  max_grad_norm: 1.0
+  learning_rate: 2.e-4
+  weight_decay: 0.01
+  min_lr: 1.e-6
+  save_interval: 10
+  save_best: true
+  enable_visualization: true
+  visualization_freq: 10
+  warmup_epochs: 1
+  cosine_restarts: false
+  mixed_precision: true
+  # LR back to 2e-4 (proven stable at depth 6; the 1e-4 was only for the diverged depth-9).
+  use_wandb: false
+  experiment_name: "gemini-mol-fg-hybrid"
+  wandb_project: "gemini-mol"
+  early_stopping:
+    patience: 15
+    min_delta: 0.001
+    monitor: "val_loss"
+    mode: "min"
+
+optimizer:
+  type: "adamw"
+  lr: 2.e-4
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+  eps: 1.e-8
+
+scheduler:
+  # Anneal LR over the FULL training horizon. The first run used T_max=200, so over
+  # its ~10 useful epochs LR stayed pinned at ~2e-4 and never decayed — a big reason
+  # val_loss stalled. T_max == epochs so cosine anneals 2e-4 -> eta_min across the
+  # whole fresh run (~1M steps), which is the budget these models need.
+  type: "cosine_annealing"
+  T_max: 60
+  eta_min: 1.e-6
+
+hardware:
+  device: "cuda"
+  mixed_precision: true
+  compile_model: false
+  dataloader_pin_memory: true
+  persistent_workers: true

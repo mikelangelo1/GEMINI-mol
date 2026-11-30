@@ -1,0 +1,23 @@
+# Functional Group Frames (CBGBench Level 3 Features)
+# Uses FG types + local coordinate frames for SE3-equivariant geometry
+# Expected performance: +20-30% over FG-only encoding
+
+name: pl
+raw_path: ./data/crossdocked_pocket10
+split_path: ./data/split_by_name.pt
+
+transform:
+  # Encode ligand atoms by functional group + compute local frames
+  - type: add_fg_geometric_features
+    fg_mode: fg_only  # Use FG types as primary features
+    use_frames: true  # Compute local coordinate frames
+    use_rotation_vectors: true  # Store SO(3) rotation vectors
+
+  # Encode protein atoms by amino acid type
+  - type: featurize_protein_categorical
+    use_residue_level: false  # Atom-level with AA type (21 types)
+
+  # Convert to PyTorch Geometric format
+  - type: pyg_converter
+    include_protein: true
+    include_ligand: true

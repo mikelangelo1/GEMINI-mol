@@ -1,0 +1,29 @@
+# CrossDocked dataset with CATEGORICAL encoding (CBGBench style)
+# Uses element + hybridization + aromaticity → categorical indices → embeddings
+
+name: pl
+raw_path: ./data/crossdocked_pocket10
+split_path: ./data/split_by_name.pt
+info: ./data/ligand_size_distribution.pkl
+
+# Transform pipeline with categorical encoding
+transform:
+  # Step 1: Featurize ligand atoms categorically
+  - type: featurize_ligand_categorical
+    mode: add_aromatic  # Options: 'basic' (8 types), 'add_aromatic' (13 types), 'full' (23 types)
+
+  # Step 2: Featurize protein atoms
+  - type: featurize_protein_categorical
+    use_residue_level: false
+
+  # Step 3: Convert to PyG format (will use categorical indices instead of one-hot)
+  - type: pyg_converter
+    node_input_size: 30     # NOT USED with categorical - kept for backward compat
+    edge_input_size: 10
+    include_protein: true
+    include_ligand: true
+
+# Note: With categorical encoding, the model should use:
+#   - num_atom_types: 13 (for 'add_aromatic' mode)
+#   - num_aa_types: 21 (for protein amino acids)
+#   - Embedding layers instead of one-hot features

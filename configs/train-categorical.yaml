@@ -1,0 +1,100 @@
+# Training config with CATEGORICAL FEATURES (CBGBench style)
+# Uses embeddings instead of one-hot vectors for better performance
+
+model:
+  type: "combined_se3_unified"
+
+  # NEW: Categorical encoding parameters
+  num_atom_types: 13        # 'add_aromatic' mode (element + aromaticity)
+  num_aa_types: 21          # 20 amino acids + unknown
+  use_embeddings: true      # Use embedding layers instead of one-hot
+  embedding_dim: 128        # Embedding dimension for atoms/residues
+
+  # Architecture (embeddings project to hidden_size)
+  hidden_size: 256
+  scalar_dim: 128
+  vector_size: 64
+  num_layers: 12
+  num_heads: 8
+  dropout: 0.1
+  use_checkpointing: true
+  enable_uncertainty: true
+  enable_consistency_loss: true
+  enable_geometric_features: true
+  enable_attention: true
+
+se3_transformer:
+  num_atom_types: 13        # Must match model.num_atom_types
+  num_edge_features: 16
+  num_degrees: 3
+  div: 4
+  n_heads: 8
+
+unified_model:
+  node_input_size: 128      # After embedding (embedding_dim)
+  edge_input_size: 10
+  hidden_layers: [512, 256, 128]
+  activation: "gelu"
+
+fusion:
+  method: "adaptive"
+  dropout: 0.1
+
+diffusion:
+  num_timesteps: 1000
+  beta_start: 0.0001
+  beta_end: 0.02
+  beta_schedule: "linear"
+  loss_type: "mse"
+  predict_epsilon: true
+
+# Use categorical data config
+dataset: !include common/data_crossdocked_categorical.yaml
+
+training:
+  seed: 42
+  ema_decay: 0.9999
+  batch_size: 8
+  num_workers: 4
+  pin_memory: true
+  epochs: 100
+  val_freq: 5
+  pos_noise_std: 0.1
+  max_grad_norm: 10.0
+  learning_rate: 5.e-4
+  weight_decay: 0.01
+  min_lr: 1.e-6
+  save_interval: 10
+  save_best: true
+  enable_visualization: true
+  visualization_freq: 10
+  warmup_epochs: 5
+  cosine_restarts: false
+  mixed_precision: true
+  use_wandb: true
+  experiment_name: "gemini-mol-categorical"
+  wandb_project: "gemini-mol"
+  early_stopping:
+    patience: 15
+    min_delta: 0.001
+    monitor: "val_loss"
+    mode: "min"
+
+optimizer:
+  type: "adamw"
+  lr: 5.e-4
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+  eps: 1.e-8
+
+scheduler:
+  type: "cosine_annealing"
+  T_max: 100
+  eta_min: 1.e-6
+
+hardware:
+  device: "cuda"
+  mixed_precision: true
+  compile_model: false
+  dataloader_pin_memory: true
+  persistent_workers: true

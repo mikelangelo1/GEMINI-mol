@@ -1,0 +1,133 @@
+# Production generation config for trained GEMINI-Mol model
+# Matches train-standard.yaml architecture for compatibility
+
+# Model architecture (must match training config)
+model:
+  type: "combined_se3_unified"
+  hidden_size: 128
+  scalar_dim: 64
+  vector_size: 32
+  num_layers: 12
+  num_heads: 8
+  dropout: 0.1
+  use_checkpointing: false
+  enable_uncertainty: true
+  enable_consistency_loss: true
+  enable_geometric_features: true
+  enable_attention: true
+  embedding_dim: 128
+  num_fg_types: 26
+  use_protein_sidechain: false
+  use_protein_torsion: false
+  use_ligand_embeddings: true
+  use_ligand_fg: false
+  use_ligand_fg_frames: false
+  use_ligand_scaffolds: false
+
+se3_transformer:
+  num_atom_types: 8
+  num_edge_features: 16
+  num_degrees: 3
+  div: 4
+  n_heads: 8
+
+unified_model:
+  node_input_size: 256
+  edge_input_size: 9
+  hidden_layers: [512, 256, 128]
+  activation: "gelu"
+
+fusion:
+  method: "adaptive"
+  dropout: 0.1
+
+diffusion:
+  num_timesteps: 1000
+  beta_start: 0.0001
+  beta_end: 0.02
+  noise_schedule: "linear"
+  loss_type: "mse"
+  predict_epsilon: true
+
+# Generation-specific settings
+generation:
+  # Basic parameters
+  num_molecules: 100
+  num_atoms: 25
+  guidance_scale: 3.0
+
+  # Section 3.2: Uncertainty-Guided Rejection Sampling
+  use_uncertainty_rejection: true
+  max_rejection_attempts: 5
+  num_mc_samples: 10
+  uncertainty_threshold_percentile: 70.0
+
+  # Section 3.3: Multi-Objective Optimization
+  use_multi_objective: false  # Disabled for initial evaluation
+
+  # Section 3.4: Multi-Target Selectivity
+  use_multi_target: false  # Single-target generation
+
+  # Pre-generation
+  use_pre_generation: false
+
+  # Sampling parameters
+  num_inference_steps: 100
+  temperature: 0.8
+  sample_positions: true
+  position_noise_scale: 0.1
+  sample_atom_types: true
+  atom_type_distribution: "uniform"
+  sample_mol_size: true
+  mol_size_distribution: "prior_distcond"
+  min_atoms: 10
+  max_atoms: 50
+  batch_size: 10
+  use_ema_model: true
+
+# Data configuration (test set)
+data:
+  test:
+    name: pl
+    raw_path: ./data/crossdocked_pocket10
+    split_path: ./data/split_by_name.pt
+    transform:
+      - type: pyg_converter
+        node_input_size: 30
+        edge_input_size: 10
+        include_protein: true
+        include_ligand: false
+
+# Molecule reconstruction
+reconstruct:
+  enabled: true
+  basic_mode: false
+  sanitize: true
+  add_hydrogens: true
+  optimize_geometry: false
+
+# Evaluation metrics
+metrics:
+  compute_validity: true
+  compute_uniqueness: true
+  compute_novelty: true
+  compute_diversity: true
+  compute_qed: true
+  compute_sa_score: true
+  compute_lipinski: true
+  compute_vina: false  # Requires docking setup
+
+# Output configuration
+output:
+  save_dir: "./evaluation/generation"
+  save_molecules: true
+  save_protein_ligand_complexes: true
+  create_visualizations: true
+  save_sdf: true
+  save_pdb: true
+  save_smiles: true
+  log_level: "INFO"
+
+# Hardware
+device: "cuda"
+mixed_precision: false

@@ -1,0 +1,76 @@
+# Standard evaluation configuration
+# For evaluating model on validation/test set (without generation)
+
+# Model configuration
+model:
+  type: "combined_se3_unified"
+  checkpoint: "./outputs/best_model.pth"
+
+# Evaluation data (with ground truth ligands)
+data:
+  eval:
+    name: pl
+    raw_path: ./data/crossdocked_pocket10
+    split_path: ./data/split_by_name.pt
+    split_type: "val"         # 'val' or 'test'
+
+    # Standard transforms (keep ligand for comparison)
+    transform:
+      - type: pyg_converter
+        node_input_size: 30
+        edge_input_size: 10
+        include_protein: true
+        include_ligand: true
+
+# Evaluation metrics
+metrics:
+  # Reconstruction metrics (if model predicts ligand)
+  - name: reconstruction_rmsd
+    description: "RMSD between predicted and ground truth ligand"
+
+  - name: reconstruction_accuracy
+    description: "Atom-type prediction accuracy"
+
+  # Model loss components
+  - name: position_loss
+    description: "Position prediction loss"
+
+  - name: atom_type_loss
+    description: "Atom type prediction loss"
+
+  - name: total_loss
+    description: "Total model loss"
+
+  # Binding affinity (if available)
+  - name: affinity_prediction
+    description: "Predicted binding affinity"
+    compute_if_available: true
+
+  # Molecular properties of ground truth
+  - name: qed
+    description: "QED of ground truth ligands"
+
+  - name: sa_score
+    description: "SA score of ground truth ligands"
+
+# Evaluation settings
+evaluation:
+  batch_size: 8
+  num_workers: 4
+  use_ema_model: true
+  compute_gradients: false    # Don't backprop during eval
+
+  # Save predictions
+  save_predictions: true
+  save_embeddings: false      # Save learned embeddings (large!)
+
+  # Analysis
+  compute_attention_maps: false   # Visualize attention (slow!)
+  compute_uncertainty: true       # Uncertainty quantification
+
+output:
+  save_dir: "./outputs/evaluation"
+  save_metrics_csv: true
+  save_metrics_json: true
+  create_plots: true
+  log_level: "INFO"

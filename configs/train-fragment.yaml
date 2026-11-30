@@ -1,0 +1,108 @@
+# D3FG-STYLE FRAGMENT DIFFUSION (production). Same EGNN backbone + geometry recipe as the coord
+# retrain (which solved geometry: bond-std ~0.12), but with fragment_mode ON: ligand FRAGMENT
+# atoms are noised as RIGID bodies and placed from rigid templates, so aromatic rings are correct
+# by construction — targeting the ~19% aromatic ceiling the coord model plateaued at. The model
+# ARCHITECTURE is unchanged; only the forward noising differs (frames are TARGETS, never inputs,
+# which is what broke the earlier attempt).
+
+model:
+  type: "combined_se3_unified"
+  num_fg_types: 26
+  num_atom_types: 13
+  num_aa_types: 21
+  use_dual_embeddings: true
+  fg_embedding_dim: 128
+  atom_embedding_dim: 64
+  fusion_method: "concat"
+  hidden_size: 256
+  scalar_dim: 128
+  vector_size: 64
+  num_layers: 6
+  num_heads: 8
+  dropout: 0.1
+  use_checkpointing: false
+  enable_uncertainty: false
+  enable_consistency_loss: false
+  enable_geometric_features: true
+  enable_attention: true
+  use_protein_sidechain: false
+  use_protein_torsion: false
+  use_ligand_embeddings: true
+  use_ligand_fg: true
+  use_ligand_fg_frames: false        # frames are diffusion TARGETS (via fragment_mode), NOT inputs
+  use_ligand_scaffolds: false
+  max_heavy_atoms: 15
+  num_chi_angles: 4
+  num_r_gaussian: 20
+  edge_cutoff: 10.0
+  backbone_type: "egnn"
+  egnn_cutoff: 3.7
+  num_knn: 32
+
+fusion:
+  method: "adaptive"
+  dropout: 0.1
+
+diffusion:
+  num_timesteps: 1000
+  beta_start: 1.0e-7
+  beta_end: 1.0e-2
+  noise_schedule: "sigmoid"
+  loss_type: "mse"
+  predict_epsilon: true
+  num_noise_layers: 3
+  objective_embedding_dim: 256
+  coord_loss_weight: 3.0
+  coord_min_snr_gamma: 5.0
+  fragment_mode: true                # rigid-fragment forward noising (needs add_fragment_owner)
+
+dataset: !include common/data_crossdocked_fragment.yaml
+
+training:
+  seed: 42
+  ema_decay: 0.9999
+  batch_size: 6                      # bs12 OOM'd: variable mol sizes -> largest batches hit ~43GB
+  gradient_accumulation_steps: 8     # effective batch 48; bs6 peaks ~18-24GB (huge headroom)
+  num_workers: 4
+  pin_memory: true
+  epochs: 60
+  val_freq: 1
+  pos_noise_std: 0.1
+  max_grad_norm: 1.0
+  learning_rate: 2.e-4
+  weight_decay: 0.01
+  min_lr: 1.e-6
+  save_interval: 1000                # disk-tight remote: rely on best_model.pth only
+  save_best: true
+  enable_visualization: false        # no figures (disk)
+  visualization_freq: 1000
+  warmup_epochs: 1
+  cosine_restarts: false
+  mixed_precision: true
+  use_wandb: false
+  experiment_name: "gemini-mol-fragment"
+  wandb_project: "gemini-mol"
+  early_stopping:
+    patience: 15
+    min_delta: 0.001
+    monitor: "val_loss"
+    mode: "min"
+
+optimizer:
+  type: "adamw"
+  lr: 2.e-4
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+  eps: 1.e-8
+
+scheduler:
+  type: "cosine_annealing"
+  T_max: 60
+  eta_min: 1.e-6
+
+hardware:
+  device: "cuda"
+  mixed_precision: true
+  compile_model: false
+  dataloader_pin_memory: true
+  persistent_workers: true
