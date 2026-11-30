@@ -213,23 +213,23 @@ __marimo__/
 *.lmdb
 *.lmdb-lock
 *_name2id.pt
-data/
+/data/
 
 # Trained weights and checkpoints
 *.pth
 *.ckpt
 *.pt.tar
-models/
+/models/
 
 # Training and generation outputs
-outputs/
-results/
+/outputs/
+/results/
 training_history.json
-wandb/
+/wandb/
 
 # Evaluation artefacts
-evaluation_results/
-figures/
+/evaluation_results/
+/figures/
 
 # Molecular file formats produced by runs
 *.sdf
@@ -239,4 +239,4 @@ figures/
 *.tar.gz
 
 # External tool binaries (gnina, AutoDock) -- downloaded, not sourced
-tools/
+/tools/
