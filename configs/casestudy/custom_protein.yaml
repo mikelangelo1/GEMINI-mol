@@ -84,7 +84,6 @@ output:
   save_dir: "./outputs/case_study"
   save_molecules: true
   save_protein_ligand_complexes: true
-  create_visualizations: true
   create_pareto_plot: true
   log_level: "INFO"
 

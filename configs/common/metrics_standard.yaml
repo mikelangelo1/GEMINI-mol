@@ -79,5 +79,3 @@ output:
   output_formats: ["sdf", "smi", "pdb"]
   save_metrics_csv: true
   save_metrics_json: true
-  create_visualizations: true
-  visualization_top_k: 20     # Visualize top K molecules

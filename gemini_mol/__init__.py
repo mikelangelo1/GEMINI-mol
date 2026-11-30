@@ -6,14 +6,14 @@ rejection sampling and multi-objective scoring.
 """
 
 __version__ = "2.0.0"
-__author__ = "Oluwasola Michael"
+__author__ = "Michael Akinola Oluwasola"
 
 # Do not import molgrid or gninatorch at module level: molgrid's Boost.Python
 # bindings overwrite RDKit's vector<int> type converters, which breaks
 # QED.qed(), RingInfo.AtomRings() and the SA score. They are imported lazily in
 # models/surrogates/gnina_surrogate.py, only when gnina scoring is requested.
 
-from . import cli, core, evaluators, integration, models, utils, visualization
+from . import cli, core, evaluators, models, utils
 from .core.diffusion import (
     DiffusionDenoiser,
     DiffusionLoss,
@@ -24,16 +24,7 @@ from .core.diffusion import (
 from .core.generation import GEMINIMolGenerator, GenerationConfig
 from .engine.trainer import Trainer
 from .evaluators.evaluate import GEMINIMolEvaluator
-from .integration import (
-    VisualizationIntegration,
-    integrate_visualizations_with_evaluation,
-)
 from .models.se3_gnn_model import GeminiMol, ModelConfig
-from .visualization import (
-    MasterVisualizer,
-    create_comprehensive_visualization_suite,
-    create_publication_ready_suite,
-)
 
 __all__ = [
     '__version__',
@@ -43,8 +34,6 @@ __all__ = [
     'utils',
     'evaluators',
     'cli',
-    'visualization',
-    'integration',
     'GeminiMol',
     'ModelConfig',
     'GEMINIMolGenerator',
@@ -56,9 +45,4 @@ __all__ = [
     'DiffusionDenoiser',
     'SinusoidalTimestepEmbedding',
     'NoisePredictor',
-    'MasterVisualizer',
-    'create_comprehensive_visualization_suite',
-    'create_publication_ready_suite',
-    'VisualizationIntegration',
-    'integrate_visualizations_with_evaluation',
 ]

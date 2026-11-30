@@ -70,7 +70,6 @@ training:
   min_lr: 1.e-6
   save_interval: 5
   save_best: true
-  enable_visualization: false
   warmup_epochs: 1
   cosine_restarts: false
   mixed_precision: true

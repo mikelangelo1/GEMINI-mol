@@ -47,5 +47,4 @@ output:
   save_dir: "./outputs/generated"
   save_molecules: true
   save_protein_ligand_complexes: true
-  create_visualizations: true
   log_level: "INFO"

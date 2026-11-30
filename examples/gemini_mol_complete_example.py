@@ -1,10 +1,10 @@
 """
 Complete Example: GEMINI-Mol Implementation
 
-Demonstrates all three main contributions:
-1. Uncertainty-Guided Rejection Sampling (§3.2)
-2. Multi-Objective Pareto Optimization (§3.3)
-3. Multi-Target Selectivity Control (§3.4)
+Demonstrates the three generation-time mechanisms:
+1. Uncertainty-Guided Rejection Sampling
+2. Multi-Objective Pareto Optimization
+3. Multi-Target Selectivity Control
 
 Usage:
     python examples/gemini_mol_complete_example.py
@@ -223,19 +223,19 @@ def main():
     logger.info("="*80)
 
     logger.info("\nImplemented Contributions:")
-    logger.info("  1. Uncertainty-Guided Rejection Sampling (§3.2)")
+    logger.info("  1. Uncertainty-Guided Rejection Sampling")
     logger.info("     - Epistemic uncertainty (MC Dropout)")
     logger.info("     - Aleatoric uncertainty (heteroscedastic model)")
     logger.info("     - Calibrated rejection thresholds")
     logger.info("     - Algorithm 1 & 2")
 
-    logger.info("\n  2. Multi-Objective Pareto Optimization (§3.3)")
+    logger.info("\n  2. Multi-Objective Pareto Optimization")
     logger.info("     - Classifier-free guidance")
     logger.info("     - Surrogate models for QED and SA")
     logger.info("     - Pareto frontier exploration")
     logger.info("     - Boltzmann distribution sampling")
 
-    logger.info("\n  3. Multi-Target Selectivity Control (§3.4)")
+    logger.info("\n  3. Multi-Target Selectivity Control")
     logger.info("     - Multi-canonical ensemble")
     logger.info("     - Inverse temperature control")
     logger.info("     - Theoretical selectivity guarantees")

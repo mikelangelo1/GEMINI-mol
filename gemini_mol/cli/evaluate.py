@@ -31,11 +31,10 @@ def main():
 
     output_dir = FileUtils.create_output_directories(args.output_dir)
 
-    # Create enhanced evaluator (auto-infers model config from checkpoint)
+    # Auto-infers the model config from the checkpoint.
     evaluator = GEMINIMolEvaluator(
         model_path=args.model_path,
         output_dir=str(output_dir),
-        enable_visualizations=True,
     )
 
     # Collect and feed real data into the evaluator
@@ -51,7 +50,7 @@ def main():
     success = evaluator.run()
 
     if success:
-        print(f"Evaluation completed")
+        print("Evaluation completed")
         print(f"Results saved to: {output_dir}")
     else:
         print("Evaluation failed!")

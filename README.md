@@ -413,90 +413,6 @@ python -m gemini_mol.cli.evaluate \
 
 ---
 
-### 4. Visualisation
-
-```
-python -m gemini_mol.cli.visualize (--model-path <MODEL> | --results-dir <DIR>) [OPTIONS]
-```
-
-| Flag | Type | Default | Description |
-|------|------|---------|-------------|
-| `--model-path` | str | — | Trained `.pth` (mutually exclusive with `--results-dir`) |
-| `--results-dir` | str | — | Existing evaluation results directory |
-| `--output-dir` | str | `visualization_results` | Output directory |
-| `--config` | str | — | Visualisation config YAML |
-| `--training-dir` | str | auto | Training output directory |
-| `--generation-results` | str | — | Path to `generation_results.json` |
-| `--publication` | flag | — | Generate 6 publication-quality analytical figures |
-| `--publication-only` | flag | — | Only publication-ready figures |
-| `--reference-smiles` | str | — | Reference SMILES file for distribution comparison |
-| `--format` | choice | `both` | `png`, `pdf`, or `both` |
-| `--dpi` | int | `300` | Figure resolution |
-| `--no-molecular` | flag | — | Skip molecular structure rendering |
-| `--no-performance` | flag | — | Skip performance analysis panels |
-| `--no-training` | flag | — | Skip training convergence panels |
-| `-v` / `--verbose` | flag | — | Debug logging |
-| `--dry-run` | flag | — | Preview what would be generated |
-
-#### Full visualisation suite
-
-```bash
-python -m gemini_mol.cli.visualize \
-  --model-path outputs/train-3/best_model.pth \
-  --training-dir outputs/train-3 \
-  --generation-results results/3top/generation_results.json \
-  --output-dir results/viz-full
-```
-
-#### Publication figures only (Nature / Science style)
-
-Generates 6 multi-panel figures: (1) training convergence, (2) uncertainty calibration,
-(3) generation quality, (4) multi-objective optimisation, (5) drug-likeness, (6) multi-target selectivity.
-
-```bash
-python -m gemini_mol.cli.visualize \
-  --model-path outputs/train-3/best_model.pth \
-  --training-dir outputs/train-3 \
-  --generation-results results/3top/generation_results.json \
-  --publication \
-  --format both \
-  --output-dir results/pub-figures
-
-# With reference SMILES for distributional comparison
-python -m gemini_mol.cli.visualize \
-  --model-path outputs/train-3/best_model.pth \
-  --generation-results results/3top/generation_results.json \
-  --publication \
-  --reference-smiles data/crossdocked_reference.smi \
-  --output-dir results/pub-figures
-```
-
-#### From existing evaluation results
-
-```bash
-python -m gemini_mol.cli.visualize \
-  --results-dir results/eval \
-  --publication-only \
-  --output-dir results/pub-from-eval
-```
-
-#### Selective / fast modes
-
-```bash
-# Skip slow molecular rendering
-python -m gemini_mol.cli.visualize \
-  --model-path outputs/train-3/best_model.pth \
-  --no-molecular \
-  --output-dir results/viz-fast
-
-# Dry run
-python -m gemini_mol.cli.visualize \
-  --model-path outputs/train-3/best_model.pth \
-  --publication --dry-run
-```
-
----
-
 ## Architecture
 
 ### Three Core Components
@@ -772,14 +688,22 @@ flake8 gemini_mol/
 ## Citation
 
 ```bibtex
-@software{gemini-mol,
-  title  = {GEMINI-Mol: De Novo Structure-Based Drug Design with
-            SE(3)-Equivariant Diffusion},
-  author = {Oluwasola Michael},
-  url    = {https://github.com/mikelangelo1/GEMINI-mol},
-  year   = {2026}
+@article{oluwasola2026geometry,
+  title   = {Geometry-faithful fragment diffusion for physically valid,
+             multi-target structure-based drug design},
+  author  = {Oluwasola, Michael Akinola and Muhd Noor, Noor Dina and
+             Leow, Adam Thean Chor and others},
+  journal = {Research Square},
+  note    = {Preprint (Version 1)},
+  year    = {2026},
+  month   = {11},
+  doi     = {10.21203/rs.3.rs-11779928/v1},
+  url     = {https://doi.org/10.21203/rs.3.rs-11779928/v1}
 }
 ```
+
+Preprint, 27 November 2026:
+[doi.org/10.21203/rs.3.rs-11779928/v1](https://doi.org/10.21203/rs.3.rs-11779928/v1)
 
 ## License
 

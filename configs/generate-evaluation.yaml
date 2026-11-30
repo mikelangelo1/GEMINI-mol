@@ -122,7 +122,6 @@ output:
   save_dir: "./evaluation/generation"
   save_molecules: true
   save_protein_ligand_complexes: true
-  create_visualizations: true
   save_sdf: true
   save_pdb: true
   save_smiles: true

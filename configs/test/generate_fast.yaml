@@ -32,5 +32,4 @@ output:
   save_dir: "./outputs/generated_fast"
   save_molecules: true
   save_protein_ligand_complexes: false  # Skip for speed
-  create_visualizations: false          # Skip for speed
   log_level: "INFO"

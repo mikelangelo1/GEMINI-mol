@@ -74,8 +74,6 @@ training:
   min_lr: 1.e-6
   save_interval: 1000                # disk-tight remote: rely on best_model.pth only
   save_best: true
-  enable_visualization: false        # no figures (disk)
-  visualization_freq: 1000
   warmup_epochs: 1
   cosine_restarts: false
   mixed_precision: true

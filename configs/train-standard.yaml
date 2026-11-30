@@ -69,8 +69,6 @@ training:
   min_lr: 1.e-6
   save_interval: 10
   save_best: true
-  enable_visualization: true
-  visualization_freq: 10
   warmup_epochs: 5  # Enable warmup to prevent early divergence
   cosine_restarts: false
   mixed_precision: false  # Disabled due to persistent dtype issues - needs deeper investigation

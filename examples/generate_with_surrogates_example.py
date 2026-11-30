@@ -3,10 +3,10 @@
 Example: Generate molecules with multi-objective optimization using surrogate models.
 
 This script demonstrates how to use GEMINI-Mol with:
-- Multi-objective optimization (§3.3)
+- Multi-objective optimization
 - Surrogate models for property prediction:
-  - Chemprop v2 for QED/SA prediction
-  - TankBind for binding affinity prediction
+  - Chemprop for QED/SA prediction
+  - gnina for binding affinity prediction
   - ADMET-AI for ADMET properties
 """
 
@@ -49,7 +49,7 @@ def main():
     surrogate_ensemble = SurrogateModelEnsemble(
         chemprop_qed_path='models/chemprop_surrogates/qed/fold_0/model_0/model.pt',
         chemprop_sa_path='models/chemprop_surrogates/sa/fold_0/model_0/model.pt',
-        tankbind_path='models/TankBind/saved_models/re_dock.pt',
+        gnina_model_name='crossdock_default2018',
         device='cuda' if torch.cuda.is_available() else 'cpu',
         enable_gradients=True  # Enable for classifier-free guidance
     )
@@ -68,9 +68,9 @@ def main():
         surrogate_ensemble=surrogate_ensemble  # Optional: for guidance
     )
 
-    # 5. Configure multi-objective generation (§3.3)
+    # 5. Configure multi-objective generation
     objective_weights = {
-        'binding': 0.4,   # TankBind
+        'binding': 0.4,   # gnina
         'qed': 0.3,       # Chemprop QED
         'sa': 0.2,        # Chemprop SA
         'admet': 0.1      # ADMET-AI
@@ -88,7 +88,6 @@ def main():
     # protein_batch = load_protein_from_pdb("path/to/target.pdb")
     # For this example, we'll skip actual generation
     print("This example requires actual protein data")
-    print("   See examples/complete_visualization_workflow.py for full workflow")
 
     # 7. Generate molecules with multi-objective optimization
     print(f"\nConfiguration for generation:")

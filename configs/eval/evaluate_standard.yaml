@@ -65,7 +65,6 @@ evaluation:
   save_embeddings: false      # Save learned embeddings (large!)
 
   # Analysis
-  compute_attention_maps: false   # Visualize attention (slow!)
   compute_uncertainty: true       # Uncertainty quantification
 
 output:

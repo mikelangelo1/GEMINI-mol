@@ -1,8 +1,8 @@
-"""
-Enhanced Evaluator with Nature Journal Standard Visualizations
+"""Evaluator for trained GEMINI-Mol checkpoints.
 
-This module provides an enhanced evaluator that integrates the comprehensive
-visualization suite with the existing GEMINI-Mol evaluation framework.
+Computes training metrics, molecular properties, chemical-space coverage and
+multi-target statistics from a checkpoint and the molecules generated from it,
+and writes them out as JSON plus a Markdown report.
 """
 
 import torch
@@ -13,36 +13,27 @@ from typing import Dict, Any, Optional, List
 from datetime import datetime
 
 from ..utils.base_evaluator import BaseEvaluator
-from ..visualization import (
-    MasterVisualizer, create_comprehensive_visualization_suite, 
-    create_publication_ready_suite
-)
 from ..utils.common_utils import FileUtils, DataUtils, ReportUtils
 
 logger = logging.getLogger(__name__)
 
 class GEMINIMolEvaluator(BaseEvaluator):
     """
-    GEMINI-Mol evaluator with integrated figure generation.
-    
-    This evaluator extends the base evaluator with advanced visualization capabilities,
-    providing publication-ready figures and comprehensive analysis reports.
+    GEMINI-Mol evaluator.
+
+    Computes training metrics, molecular properties, chemical-space coverage and
+    multi-target statistics, and writes them out as JSON plus a Markdown report.
     """
     
-    def __init__(self, model_path: str, output_dir: str = "enhanced_evaluation_results", 
-                 enable_visualizations: bool = True, visualization_config: Optional[Dict] = None):
+    def __init__(self, model_path: str, output_dir: str = "evaluation_results"):
         """
-        Initialize the enhanced evaluator.
-        
+        Initialize the evaluator.
+
         Args:
             model_path: Path to the trained model checkpoint
             output_dir: Directory to save evaluation results
-            enable_visualizations: Whether to generate comprehensive visualizations
-            visualization_config: Configuration for visualization generation
         """
         super().__init__(model_path, output_dir)
-        self.enable_visualizations = enable_visualizations
-        self.visualization_config = visualization_config or {}
 
         # Data storage for computed results - these get populated during evaluation
         self._molecular_data: Optional[Dict[str, Any]] = None
@@ -56,11 +47,6 @@ class GEMINIMolEvaluator(BaseEvaluator):
         self._scaffold_counts: Optional[Dict[str, int]] = None
         self._computational_efficiency: Optional[Dict[str, Any]] = None
         self._error_analysis: Optional[Dict[str, Any]] = None
-
-        # Initialize visualization components
-        if self.enable_visualizations:
-            self.master_visualizer = MasterVisualizer(self.output_dir / "visualizations")
-            logger.info("Enhanced evaluator initialized with visualization capabilities")
 
     # Data Loading/Setting Methods
 
@@ -165,7 +151,7 @@ class GEMINIMolEvaluator(BaseEvaluator):
         
         # Warn if no training data available - do NOT generate fake data
         if not training_metrics.get('epochs'):
-            logger.warning("No training metrics available - visualizations will be empty")
+            logger.warning("No training metrics available - the report will be empty")
             logger.warning("Run training first to generate real metrics")
             # Return empty metrics instead of fake data
             training_metrics.update({
@@ -181,7 +167,7 @@ class GEMINIMolEvaluator(BaseEvaluator):
     
     def generate_molecular_properties(self) -> Dict[str, Any]:
         """
-        Get molecular properties for visualization.
+        Get molecular properties for the report.
 
         Uses stored molecular data if available (set via set_generated_smiles).
         Otherwise returns empty structure.
@@ -551,336 +537,17 @@ class GEMINIMolEvaluator(BaseEvaluator):
             }
         }
     
-    def prepare_visualization_data(self) -> Dict[str, Any]:
-        """
-        Prepare comprehensive data for visualization generation.
-
-        NOTE: This method uses ONLY real data from training logs and model.
-        Empty arrays/dicts are returned when real data is not available.
-
-        Returns:
-            Dictionary containing all visualization data (from real sources only)
-        """
-        logger.info("Preparing visualization data from real sources only")
-
-        # Generate all data components (these now return empty when no real data)
-        training_metrics = self.extract_training_metrics()
-        molecular_data = self.generate_molecular_properties()
-        performance_data = self.generate_performance_comparison()
-        multi_target_data = self.generate_multi_target_analysis()
-        chemical_space_data = self.generate_chemical_space_data()
-        model_architecture = self.generate_model_architecture_data()
-
-        # Check if we have real training data
-        has_training_data = bool(training_metrics.get('epochs'))
-        has_performance_data = len(performance_data.get('performance_matrix', np.array([]))) > 0
-        has_molecular_data = len(molecular_data.get('properties', {}).get('molecular_weight', [])) > 0
-
-        if not has_training_data:
-            logger.warning("No real training data available - visualizations will be empty")
-        if not has_performance_data:
-            logger.warning("No real performance data available - run benchmarks first")
-        if not has_molecular_data:
-            logger.warning("No real molecular data available - generate molecules first")
-
-        # Build performance comparison dict safely
-        perf_comparison = {}
-        perf_matrix = performance_data.get('performance_matrix', np.array([]))
-        if perf_matrix.size > 0:
-            for i, model in enumerate(performance_data.get('models', [])):
-                if i < len(perf_matrix):
-                    perf_comparison[model] = perf_matrix[i].tolist()
-
-        # Build model metrics dict safely
-        model_metrics = {}
-        if perf_matrix.size > 0 and perf_matrix.shape[1] >= 4:
-            for i, model in enumerate(performance_data.get('models', [])):
-                if i < len(perf_matrix):
-                    model_metrics[model] = {
-                        'validity': float(perf_matrix[i, 0]),
-                        'uniqueness': float(perf_matrix[i, 1]),
-                        'novelty': float(perf_matrix[i, 2]),
-                        'drug_likeness': float(perf_matrix[i, 3])
-                    }
-
-        # Extract real parameter data from model if available
-        layer_parameters = {}
-        parameter_magnitudes = np.array([])
-        if self.model is not None:
-            try:
-                for name, module in self.model.named_children():
-                    num_params = sum(p.numel() for p in module.parameters())
-                    if num_params > 0:
-                        layer_parameters[name] = num_params
-
-                # Get actual parameter magnitudes
-                all_params = []
-                for param in self.model.parameters():
-                    all_params.extend(param.detach().cpu().numpy().flatten()[:100])  # Sample
-                if all_params:
-                    parameter_magnitudes = np.abs(np.array(all_params))
-            except Exception as e:
-                logger.warning(f"Could not extract parameter data: {e}")
-
-        # Build properties dict with aliases expected by publication panels
-        raw_props = molecular_data.get('properties', {})
-        properties_with_aliases = dict(raw_props)
-        # Publication panels expect 'MW' and 'LogP' keys
-        if 'molecular_weight' in raw_props:
-            properties_with_aliases['MW'] = raw_props['molecular_weight']
-        if 'logp' in raw_props:
-            properties_with_aliases['LogP'] = raw_props['logp']
-
-        # Build drug-likeness in the paired-list format expected by the panel
-        dl_raw = molecular_data.get('drug_likeness', {})
-        overall_scores = dl_raw.get('overall_scores', {})
-        druglikeness_for_panel = dict(dl_raw)
-        if overall_scores:
-            druglikeness_for_panel['rules'] = list(overall_scores.keys())
-            druglikeness_for_panel['compliance'] = list(overall_scores.values())
-
-        # Build chemical space dict with pca_coords as numpy array
-        cs_raw = chemical_space_data
-        pca_raw = cs_raw.get('pca', {})
-        pca_coords_list = pca_raw.get('coordinates', [])
-        pca_coords_np = np.array(pca_coords_list) if len(pca_coords_list) > 0 else None
-        chemicalspace_for_panel = {
-            'pca_coords': pca_coords_np,
-            'labels': pca_raw.get('labels', []),
-        }
-
-        # Build scaffold diversity data from evaluator
-        scaffold_counts_list = []
-        if self._scaffold_counts:
-            # Top 6 scaffolds
-            top = list(self._scaffold_counts.items())[:6]
-            scaffold_counts_list = [c for _, c in top]
-
-        # Build computational efficiency data
-        efficiency_times = []
-        efficiency_models = ['GEMINI-Mol']
-        if self._computational_efficiency:
-            avg_t = self._computational_efficiency.get('avg_epoch_time_sec', 0)
-            efficiency_times = [round(avg_t / 60, 2)]  # convert to minutes
-
-        # Build error analysis data
-        error_types = []
-        error_counts = []
-        if self._error_analysis:
-            error_types = self._error_analysis.get('error_types', [])
-            error_counts = self._error_analysis.get('error_counts', [])
-
-        # Supplementary gradient / LR data with epochs
-        grad_norms = training_metrics.get('gradient_norms', [])
-        lr_values = training_metrics.get('learning_rates', [])
-        metric_epochs = training_metrics.get('epochs', [])
-
-        # Prepare data in the format expected by visualizers - NO FAKE DATA
-        visualization_data = {
-            'nature_data': {
-                'performance_comparison': perf_comparison,
-                'molecular_properties': raw_props,
-                'training_curves': training_metrics,
-                'multi_target_analysis': multi_target_data,
-                'statistical_summary': {}  # Empty - must be computed from real evaluations
-            },
-            'molecular_data': {
-                'molecules': []  # Empty - must be provided from actual generation
-            },
-            'performance_data': {
-                'model_metrics': model_metrics,
-                'model_results': performance_data.get('model_results', {}),
-                'efficiency_data': {}  # Empty - must be measured during actual training
-            },
-            'drug_discovery_data': {
-                'drug_likeness': dl_raw,
-                'multi_target': multi_target_data,
-                'admet': {},  # Empty - must be computed from real molecules
-                'chemical_space': chemical_space_data
-            },
-            'training_data': {
-                'training_metrics': training_metrics,
-                'model_info': model_architecture,
-                'parameter_data': {
-                    'magnitudes': parameter_magnitudes,
-                    'gradient_magnitudes': np.array([]),  # From actual training
-                    'layer_parameters': layer_parameters
-                },
-                'gradient_data': {
-                    'epochs': training_metrics.get('epochs', []),
-                    'gradient_norms': training_metrics.get('gradient_norms', []),
-                    'layer_gradient_norms': {}  # From actual training
-                },
-                'learning_rate_data': {
-                    'epochs': training_metrics.get('epochs', []),
-                    'learning_rates': training_metrics.get('learning_rates', []),
-                    'losses': training_metrics.get('train_loss', [])
-                }
-            },
-            'publication_data': {
-                'main_figure': {
-                    'architecture': model_architecture,
-                    'training': training_metrics,
-                    'performance': performance_data,
-                    'properties': properties_with_aliases,
-                    'multitarget': multi_target_data,
-                    'druglikeness': druglikeness_for_panel,
-                    'chemicalspace': chemicalspace_for_panel,
-                    'statistics': {
-                        'metrics': ['Validity', 'Uniqueness', 'Novelty', 'Drug-likeness'],
-                        'gemini_scores': perf_matrix[0].tolist() if perf_matrix.size > 0 else [],
-                        'baseline_scores': []  # No fake baselines
-                    }
-                },
-                'supplementary': {
-                    'admet_analysis': {'scores': None},  # Requires ADMET models
-                    'scaffold_diversity': {
-                        'counts': scaffold_counts_list or None,
-                    },
-                    'parameter_analysis': {
-                        'magnitudes': parameter_magnitudes if parameter_magnitudes.size > 0 else None,
-                    },
-                    'gradient_flow': {
-                        'grad_norms': grad_norms or None,
-                        'epochs': metric_epochs,
-                    },
-                    'learning_rate': {
-                        'lr_values': lr_values or None,
-                        'epochs': metric_epochs,
-                    },
-                    'loss_landscape': {'loss_surface': None},  # Requires perturbation experiment
-                    'computational_efficiency': {
-                        'models': efficiency_models,
-                        'times': efficiency_times or None,
-                    },
-                    'ablation_study': {'scores': None},  # Requires multiple training runs
-                    'error_analysis': {
-                        'error_types': error_types or None,
-                        'error_counts': error_counts or None,
-                    },
-                },
-                'legend': {
-                    'elements': [
-                        {'label': 'GEMINI-Mol', 'color': '#1f77b4', 'marker': 'o'}
-                    ]
-                }
-            },
-            # Flat top-level keys used by generate_publication_ready_figures()
-            'training_metrics': training_metrics,
-            'model_architecture': model_architecture,
-            'performance_comparison': performance_data,
-            'molecular_properties': properties_with_aliases,
-            'drug_likeness_assessment': druglikeness_for_panel,
-            'chemical_space_analysis': chemicalspace_for_panel,
-            'multi_target_analysis': multi_target_data,
-            'statistical_summary': {
-                'metrics': ['Validity', 'Uniqueness', 'Novelty', 'Drug-likeness'],
-                'gemini_scores': perf_matrix[0].tolist() if perf_matrix.size > 0 else [],
-                'baseline_scores': [],
-            },
-            'scaffold_diversity': {
-                'counts': scaffold_counts_list or None,
-            },
-            'gradient_flow': {
-                'grad_norms': grad_norms or None,
-                'epochs': metric_epochs,
-            },
-            'learning_rate_analysis': {
-                'lr_values': lr_values or None,
-                'epochs': metric_epochs,
-            },
-            'parameter_analysis': {
-                'magnitudes': parameter_magnitudes if parameter_magnitudes.size > 0 else None,
-            },
-            'computational_efficiency': {
-                'models': efficiency_models,
-                'times': efficiency_times or None,
-            },
-            'error_analysis': {
-                'error_types': error_types or None,
-                'error_counts': error_counts or None,
-            },
-            'warnings': []
-        }
-
-        # Add warnings about missing data
-        if not has_training_data:
-            visualization_data['warnings'].append('No training data - run training first')
-        if not has_performance_data:
-            visualization_data['warnings'].append('No performance data - run benchmarks first')
-        if not has_molecular_data:
-            visualization_data['warnings'].append('No molecular data - generate molecules first')
-
-        return visualization_data
     
-    def generate_comprehensive_visualizations(self) -> Dict[str, Path]:
-        """
-        Generate comprehensive visualizations using the master visualizer.
-        
-        Returns:
-            Dictionary mapping visualization types to output paths
-        """
-        if not self.enable_visualizations:
-            logger.info("Visualizations disabled, skipping generation")
-            return {}
-        
-        logger.info("Generating comprehensive visualizations")
-        
-        try:
-            # Prepare visualization data
-            visualization_data = self.prepare_visualization_data()
-            
-            # Generate comprehensive visualization suite
-            visualization_paths = self.master_visualizer.generate_complete_analysis(
-                visualization_data, 
-                f"gemini_mol_analysis_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-            )
-            
-            logger.info(f"Generated {len(visualization_paths)} visualization files")
-            return visualization_paths
-            
-        except Exception as e:
-            logger.error(f"Failed to generate visualizations: {e}")
-            return {}
     
-    def generate_publication_figures(self) -> Dict[str, Path]:
-        """
-        Generate publication-ready figures.
-        
-        Returns:
-            Dictionary mapping figure types to output paths
-        """
-        if not self.enable_visualizations:
-            logger.info("Visualizations disabled, skipping publication figures")
-            return {}
-        
-        logger.info("Generating publication-ready figures")
-        
-        try:
-            # Prepare visualization data
-            visualization_data = self.prepare_visualization_data()
-            
-            # Generate publication-ready figures
-            publication_paths = self.master_visualizer.generate_publication_ready_figures(
-                visualization_data,
-                f"gemini_mol_publication_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-            )
-            
-            logger.info(f"Generated {len(publication_paths)} publication figures")
-            return publication_paths
-            
-        except Exception as e:
-            logger.error(f"Failed to generate publication figures: {e}")
-            return {}
     
     def run_evaluation(self) -> Dict[str, Any]:
         """
-        Run the enhanced evaluation with comprehensive visualizations.
-        
+        Run the evaluation.
+
         Returns:
             Dictionary containing evaluation results
         """
-        logger.info("Starting enhanced GEMINI-Mol evaluation")
+        logger.info("Starting GEMINI-Mol evaluation")
         
         # Generate all analysis data
         training_metrics = self.extract_training_metrics()
@@ -889,14 +556,6 @@ class GEMINIMolEvaluator(BaseEvaluator):
         multi_target_data = self.generate_multi_target_analysis()
         chemical_space_data = self.generate_chemical_space_data()
         model_architecture = self.generate_model_architecture_data()
-        
-        # Generate visualizations
-        visualization_paths = {}
-        publication_paths = {}
-        
-        if self.enable_visualizations:
-            visualization_paths = self.generate_comprehensive_visualizations()
-            publication_paths = self.generate_publication_figures()
         
         # Compile results
         results = {
@@ -907,28 +566,23 @@ class GEMINIMolEvaluator(BaseEvaluator):
             'chemical_space_data': chemical_space_data,
             'model_architecture': model_architecture,
             'model_info': self.get_model_info(),
-            'visualization_paths': visualization_paths,
-            'publication_paths': publication_paths,
             'evaluation_timestamp': datetime.now().isoformat()
         }
         
-        # Save comprehensive results
-        self.save_json_results(results, "enhanced_evaluation_results.json")
-        
-        # Create enhanced summary report
-        self.create_enhanced_summary_report(results)
-        
-        logger.info("Enhanced evaluation completed successfully!")
+        self.save_json_results(results, "evaluation_results.json")
+        self.create_detailed_summary_report(results)
+
+        logger.info("Evaluation completed successfully")
         return results
     
-    def create_enhanced_summary_report(self, results: Dict[str, Any]):
+    def create_detailed_summary_report(self, results: Dict[str, Any]):
         """
-        Create an enhanced summary report with visualization information.
-        
+        Write the evaluation results out as a Markdown report.
+
         Args:
             results: Evaluation results dictionary
         """
-        logger.info("Creating enhanced summary report")
+        logger.info("Creating summary report")
         
         # Prepare report sections
         sections = {
@@ -939,69 +593,46 @@ class GEMINIMolEvaluator(BaseEvaluator):
             "Multi-Target Analysis": ReportUtils.format_metric_summary(results.get('multi_target_data', {}))
         }
         
-        # Add visualization information
-        if results.get('visualization_paths'):
-            viz_info = "## Generated Visualizations\n\n"
-            for viz_type, path in results['visualization_paths'].items():
-                viz_info += f"- **{viz_type}**: `{path}`\n"
-            sections["Visualizations"] = viz_info
-        
-        if results.get('publication_paths'):
-            pub_info = "## Publication Figures\n\n"
-            for pub_type, path in results['publication_paths'].items():
-                pub_info += f"- **{pub_type}**: `{path}`\n"
-            sections["Publication Figures"] = pub_info
-        
-        # Create report
-        report_path = self.output_dir / "Enhanced_GEMINI-Mol_Evaluation_Report.md"
+        report_path = self.output_dir / "GEMINI-Mol_Evaluation_Report.md"
         ReportUtils.create_markdown_report(
-            "Enhanced GEMINI-Mol Evaluation Report", 
-            sections, 
+            "GEMINI-Mol Evaluation Report",
+            sections,
             report_path
         )
-        
-        logger.info(f"Enhanced summary report saved to {report_path}")
+
+        logger.info(f"Summary report saved to {report_path}")
 
 
-def create_enhanced_evaluator(model_path: str, output_dir: str = "enhanced_evaluation_results",
-                            enable_visualizations: bool = True) -> GEMINIMolEvaluator:
+def create_evaluator(model_path: str,
+                     output_dir: str = "evaluation_results") -> GEMINIMolEvaluator:
     """
-    Convenience function to create an enhanced evaluator.
-    
+    Convenience function to create an evaluator.
+
     Args:
         model_path: Path to the trained model checkpoint
         output_dir: Directory to save evaluation results
-        enable_visualizations: Whether to generate comprehensive visualizations
-        
+
     Returns:
-        Enhanced evaluator instance
+        Evaluator instance
     """
-    return GEMINIMolEvaluator(model_path, output_dir, enable_visualizations)
+    return GEMINIMolEvaluator(model_path, output_dir)
 
 
 if __name__ == "__main__":
     # Example usage
     import argparse
     
-    parser = argparse.ArgumentParser(description="Enhanced GEMINI-Mol Evaluation")
+    parser = argparse.ArgumentParser(description="GEMINI-Mol evaluation")
     parser.add_argument("--model-path", type=str, required=True, help="Path to trained model")
-    parser.add_argument("--output-dir", type=str, default="enhanced_evaluation_results", help="Output directory")
-    parser.add_argument("--no-visualizations", action="store_true", help="Disable visualizations")
-    
+    parser.add_argument("--output-dir", type=str, default="evaluation_results", help="Output directory")
+
     args = parser.parse_args()
-    
-    # Create and run enhanced evaluator
-    evaluator = create_enhanced_evaluator(
-        args.model_path, 
-        args.output_dir, 
-        enable_visualizations=not args.no_visualizations
-    )
-    
-    # Run evaluation
+
+    evaluator = create_evaluator(args.model_path, args.output_dir)
     success = evaluator.run()
-    
+
     if success:
-        print("Enhanced evaluation completed successfully!")
+        print("Evaluation completed successfully")
         print(f"Results saved to: {evaluator.output_dir}")
     else:
-        print("Enhanced evaluation failed!")
+        print("Evaluation failed")

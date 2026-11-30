@@ -47,7 +47,7 @@ class UncertaintyTracker:
 
     For Analysis/Monitoring:
         - Can use without calibrated thresholds (will use dynamic percentile)
-        - Collect statistics with get_visualization_metrics()
+        - Collect statistics with get_summary_statistics()
         - Analyze per-timestep behavior with get_timestep_stats(t)
     """
 
@@ -403,12 +403,14 @@ class UncertaintyTracker:
         """
         return self.get_threshold_for_timestep(timestep)
 
-    def get_visualization_metrics(self) -> Dict[str, Any]:
+    def get_summary_statistics(self) -> Dict[str, Any]:
         """
-        Get metrics formatted for visualization.
+        Summarise the uncertainty collected so far.
 
         Returns:
-            Dictionary compatible with UncertaintyVisualizer
+            Dictionary of the epistemic, aleatoric and total uncertainty arrays,
+            the acceptance mask, the current rejection threshold, and the
+            derived property-improvement and evolution statistics.
         """
         if len(self.epistemic_uncertainties) == 0:
             logger.warning("No uncertainty data collected yet")
