@@ -1,0 +1,152 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gemini-mol"
+version = "2.0.0"
+description = "Structure-based de novo molecular generation with SE(3)-equivariant diffusion"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Oluwasola Michael" }]
+keywords = [
+    "molecular generation",
+    "drug discovery",
+    "diffusion models",
+    "graph neural networks",
+    "protein-ligand interaction",
+    "cheminformatics",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Scientific/Engineering :: Chemistry",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+requires-python = ">=3.9"
+dependencies = [
+    "torch>=2.0.0",
+    "torch-geometric>=2.3.0",
+    "torch-scatter>=2.1.0",
+    "torch-cluster>=1.6.0",
+    "numpy>=1.21.0",
+    "scipy>=1.7.0",
+    "pandas>=1.3.0",
+    "scikit-learn>=1.0.0",
+    "rdkit>=2022.9.1",
+    "biopython>=1.79",
+    "networkx>=2.8",
+    "easydict>=1.9",
+    "pyyaml>=6.0",
+    "tqdm>=4.64.0",
+    "matplotlib>=3.5.0",
+    "seaborn>=0.11.0",
+    "pillow>=9.0.0",
+    "lmdb>=1.3.0",
+]
+
+[project.optional-dependencies]
+# Pre-trained property predictors used for multi-objective guidance.
+surrogate = [
+    "chemprop==1.6.1",
+    "admet-ai>=1.4.0",
+]
+# Docking-based affinity scoring and pose validation. openbabel and gnina are
+# not on PyPI; install them from conda-forge and the gnina release page.
+docking = [
+    "vina>=1.2.3",
+    "meeko>=0.4.0,<0.5",
+]
+tracking = [
+    "wandb>=0.13.0",
+    "tensorboard>=2.8.0",
+]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-cov>=4.1.0",
+    "black>=22.0.0",
+    "flake8>=5.0.0",
+    "isort>=5.10.0",
+    "mypy>=1.4.1",
+]
+
+[project.scripts]
+gemini-mol-train = "gemini_mol.cli.train:main"
+gemini-mol-generate = "gemini_mol.cli.generate:main"
+gemini-mol-evaluate = "gemini_mol.cli.evaluate:main"
+
+[project.urls]
+Homepage = "https://github.com/mikelangelo1/GEMINI-mol"
+Repository = "https://github.com/mikelangelo1/GEMINI-mol"
+"Bug Tracker" = "https://github.com/mikelangelo1/GEMINI-mol/issues"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["gemini_mol*"]
+
+[tool.setuptools.package-data]
+gemini_mol = [
+    "utils/*.pkl.gz",
+    "infra/tools/*.pkl.gz",
+    "infra/tools/geometry/*.npy",
+    "infra/utils/molecule/*.txt",
+]
+
+[tool.black]
+line-length = 88
+target-version = ["py39"]
+
+[tool.isort]
+profile = "black"
+line_length = 88
+known_first_party = ["gemini_mol"]
+
+[tool.mypy]
+python_version = "3.9"
+warn_unused_configs = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_no_return = true
+
+[[tool.mypy.overrides]]
+module = [
+    "torch.*",
+    "torch_geometric.*",
+    "torch_scatter.*",
+    "torch_cluster.*",
+    "rdkit.*",
+    "Bio.*",
+    "easydict.*",
+    "lmdb.*",
+    "wandb.*",
+    "chemprop.*",
+    "admet_ai.*",
+    "vina.*",
+    "meeko.*",
+    "openbabel.*",
+]
+ignore_missing_imports = true
+
+[tool.ruff]
+target-version = "py39"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "C4", "UP"]
+ignore = [
+    "E501",  # line length is black's job
+    "B008",  # function calls in argument defaults
+    "C901",  # complexity
+]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]
+"tests/*" = ["B011"]

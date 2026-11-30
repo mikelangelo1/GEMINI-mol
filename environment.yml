@@ -1,0 +1,40 @@
+# Reference environment for GEMINI-Mol.
+#
+# Versions below match the environment the released results were produced in
+# (Python 3.9, PyTorch 2.8 + CUDA 12.8). torch-scatter and torch-cluster are
+# compiled against a specific torch/CUDA pair, so install them from the PyG
+# wheel index that matches your build rather than letting pip resolve them.
+#
+#   conda env create -f environment.yml
+#   conda activate gemini-mol
+#   pip install -e .
+name: gemini-mol
+channels:
+  - pytorch
+  - nvidia
+  - pyg
+  - conda-forge
+dependencies:
+  - python=3.9
+  - pytorch=2.8
+  - pytorch-cuda=12.8
+  - pyg=2.6
+  - pytorch-scatter
+  - pytorch-cluster
+  - numpy=1.26
+  - scipy=1.13
+  - pandas=2.3
+  - scikit-learn=1.6
+  - matplotlib=3.9
+  - seaborn=0.13
+  - rdkit=2025.09
+  - biopython=1.85
+  - networkx=3.2
+  - python-lmdb=1.7
+  - pyyaml=6.0
+  - pillow=11.1
+  - tqdm=4.67
+  - easydict
+  - pip
+  - pip:
+      - -e .
