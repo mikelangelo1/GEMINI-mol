@@ -126,12 +126,15 @@ class LigandValidator(BaseValidator):
             result.metadata['num_bonds'] = num_bonds
 
             # Check bond indices are valid
+            indices_in_range = True
             if np.any(bond_index < 0):
                 result.add_error("Bond indices contain negative values")
+                indices_in_range = False
             if np.any(bond_index >= num_atoms):
                 result.add_error(
                     f"Bond indices out of range: max index {bond_index.max()} >= num_atoms {num_atoms}"
                 )
+                indices_in_range = False
 
             # Check bond types are valid (1-4)
             if np.any(bond_type < 1):
@@ -150,8 +153,11 @@ class LigandValidator(BaseValidator):
             if np.any(bond_index[0] == bond_index[1]):
                 result.add_error("Bond graph contains self-loops")
 
-            # Connectivity check
-            if self.check_connectivity and num_atoms > 1:
+            # Connectivity check. Only meaningful once the indices are known to
+            # address real atoms: building the adjacency list from an
+            # out-of-range index raises IndexError, which would turn an
+            # already-reported validation error into a crash.
+            if self.check_connectivity and num_atoms > 1 and indices_in_range:
                 if not self._check_molecular_connectivity(bond_index, num_atoms, result):
                     result.add_warning("Molecule appears to be disconnected")
 
